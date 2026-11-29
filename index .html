@@ -1,0 +1,179 @@
+    <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Task Tracker</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #f5f6fa; margin: 0; padding: 20px; color: #2c3e50; }
+  h1 { text-align: center; }
+  .card { background: #fff; border-radius: 16px; padding: 16px; margin: 0 auto 16px; max-width: 500px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input, select { padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; }
+  #taskInput { flex: 1; min-width: 150px; }
+  button { padding: 10px 14px; font-size: 16px; border: none; border-radius: 8px; cursor: pointer; }
+  #addBtn { background: #2e7be4; color: #fff; }
+  .filters { display: flex; justify-content: center; gap: 8px; margin-bottom: 16px; }
+  .filters button { background: #eee; }
+  .filters button.active { background: #2c3e50; color: #fff; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #eee; }
+  li:last-child { border-bottom: none; }
+  .info { flex: 1; }
+  li.done .text { text-decoration: line-through; color: #999; }
+  .subject { font-size: 12px; background: #e8f0fe; color: #2e7be4; border-radius: 10px; padding: 2px 8px; margin-right: 6px; }
+  .delete { background: #fdecea; color: #c0392b; padding: 6px 10px; }
+  .empty, #count { text-align: center; color: #777; }
+</style>
+</head>
+<body>
+  <h1>📚 Study Task Tracker</h1>
+
+  <div class="card">
+    <div class="row">
+      <input id="taskInput" type="text" placeholder="e.g. Read chapter 2">
+      <select id="subjectSelect">
+        <option value="">Subject</option>
+        <option>Mathematics</option>
+        <option>Programming</option>
+        <option>Physics</option>
+        <option>Other</option>
+      </select>
+      <button id="addBtn">Add</button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <button data-filter="all" class="active">All</button>
+    <button data-filter="incomplete">Incomplete</button>
+    <button data-filter="completed">Completed</button>
+  </div>
+
+  <div class="card"><ul id="taskList"></ul></div>
+  <p id="count"></p>
+
+<script>
+  // 1. Data: our list of tasks (loaded from the browser if saved before)
+  let tasks = [];
+  let currentFilter = "all";
+  try {
+    tasks = JSON.parse(localStorage.getItem("studyTasks")) || [];
+  } catch (e) {
+    tasks = [];
+  }
+
+  // 2. Connect to the HTML elements
+  const taskInput = document.getElementById("taskInput");
+  const subjectSelect = document.getElementById("subjectSelect");
+  const addBtn = document.getElementById("addBtn");
+  const taskList = document.getElementById("taskList");
+  const count = document.getElementById("count");
+  const filterButtons = document.querySelectorAll(".filters button");
+
+  // 3. Save tasks so they stay after refresh
+  function saveTasks() {
+    try {
+      localStorage.setItem("studyTasks", JSON.stringify(tasks));
+    } catch (e) {}
+  }
+
+  // 4. Add a task
+  addBtn.addEventListener("click", function () {
+    const text = taskInput.value.trim();
+    if (text === "") {
+      alert("Please type a task first");
+      return;
+    }
+    if (subjectSelect.value === "") {
+      alert("Please choose a subject");
+      return;
+    }
+    tasks.push({
+      id: Date.now(),
+      text: text,
+      subject: subjectSelect.value,
+      done: false
+    });
+    taskInput.value = "";
+    saveTasks();
+    showTasks();
+  });
+
+  // 5. Filter buttons
+  filterButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      currentFilter = btn.dataset.filter;
+      filterButtons.forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      showTasks();
+    });
+  });
+
+  // 6. Draw the tasks on the page
+  function showTasks() {
+    taskList.innerHTML = "";
+
+    const visible = tasks.filter(function (t) {
+      if (currentFilter === "completed") return t.done;
+      if (currentFilter === "incomplete") return !t.done;
+      return true;
+    });
+
+    if (visible.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "empty";
+      empty.textContent = "No tasks here yet";
+      taskList.appendChild(empty);
+    }
+
+    visible.forEach(function (task) {
+      const li = document.createElement("li");
+      if (task.done) li.classList.add("done");
+
+      // checkbox: mark complete / incomplete
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = task.done;
+      box.addEventListener("change", function () {
+        task.done = box.checked;
+        saveTasks();
+        showTasks();
+      });
+
+      // subject tag + task text
+      const info = document.createElement("div");
+      info.className = "info";
+      const tag = document.createElement("span");
+      tag.className = "subject";
+      tag.textContent = task.subject;
+      const text = document.createElement("span");
+      text.className = "text";
+      text.textContent = task.text;
+      info.appendChild(tag);
+      info.appendChild(text);
+
+      // delete button
+      const del = document.createElement("button");
+      del.className = "delete";
+      del.textContent = "Delete";
+      del.addEventListener("click", function () {
+        tasks = tasks.filter(function (t) { return t.id !== task.id; });
+        saveTasks();
+        showTasks();
+      });
+
+      li.appendChild(box);
+      li.appendChild(info);
+      li.appendChild(del);
+      taskList.appendChild(li);
+    });
+
+    const doneCount = tasks.filter(function (t) { return t.done; }).length;
+    count.textContent = "Total: " + tasks.length + " tasks (" + doneCount + " completed)";
+  }
+
+  // 7. Show tasks when the page first loads
+  showTasks();
+</script>
+</body>
+</html>
